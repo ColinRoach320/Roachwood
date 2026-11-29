@@ -123,10 +123,10 @@ export default async function HomePage() {
           </div>
           <p className="text-charcoal-300 text-lg leading-[1.8] max-w-xl">
             At Roachwood, we specialize in custom cabinetry and high-quality
-            home improvements — from kitchens and built-ins to decks and full
-            interior updates. We don&rsquo;t build houses from the ground up.
-            We improve them, refine them, and make them fit the way our
-            clients actually live.
+            home improvements — from kitchens and built-ins to laminate
+            countertops and full interior updates. We don&rsquo;t build houses
+            from the ground up. We improve them, refine them, and make them
+            fit the way our clients actually live.
           </p>
         </div>
 
@@ -176,8 +176,8 @@ export default async function HomePage() {
             },
             {
               num: "03",
-              title: "Decks & Outdoor Spaces",
-              copy: "Outdoor living built to withstand the elements using premium materials and uncompromising structural integrity.",
+              title: "Laminate Countertops",
+              copy: "Precision-fit laminate surfaces with clean seams and careful edge work — durable, well-installed counters that hold up to daily use.",
             },
             {
               num: "04",
@@ -345,8 +345,8 @@ export default async function HomePage() {
               <p>
                 Today, I focus on what I enjoy most: working with clients,
                 solving problems, and delivering spaces people are proud of —
-                whether it&rsquo;s a kitchen, custom cabinetry, a deck, or a
-                full home update.
+                whether it&rsquo;s a kitchen, custom cabinetry, laminate
+                countertops, or a full home update.
               </p>
               <p>
                 I live in Scottsdale with my wife and two young kids, and
@@ -379,9 +379,9 @@ export default async function HomePage() {
             Let&rsquo;s build something that lasts.
           </h2>
           <p className="mt-7 text-charcoal-300 leading-[1.85] max-w-md">
-            Whether it&rsquo;s a kitchen, custom cabinetry, a deck, or a full
-            home update — reach out and let&rsquo;s talk about what you have
-            in mind. We serve {serviceArea}.
+            Whether it&rsquo;s a kitchen, custom cabinetry, laminate
+            countertops, or a full home update — reach out and let&rsquo;s
+            talk about what you have in mind. We serve {serviceArea}.
           </p>
 
           <div className="mt-12 flex flex-col gap-7">
@@ -514,7 +514,7 @@ export default async function HomePage() {
               </option>
               <option>Custom Kitchen</option>
               <option>Custom Cabinetry / Built-ins</option>
-              <option>Deck / Outdoor Space</option>
+              <option>Laminate Countertops</option>
               <option>Interior Renovation</option>
               <option>Other</option>
             </select>
