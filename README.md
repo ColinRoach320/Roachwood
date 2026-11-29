@@ -143,10 +143,21 @@ npm run lint         # next lint
 npm run typecheck    # tsc --noEmit
 ```
 
+## Contact form
+
+The homepage “Start a Project” form `POST`s to [`/api/contact`](./app/api/contact/route.ts). Delivery uses Resend:
+
+| Variable | Required | Purpose |
+| -------- | -------- | ------- |
+| `RESEND_API_KEY` | yes | Resend API key |
+| `RESEND_FROM_EMAIL` | yes | Verified From address |
+| `CONTACT_TO_EMAIL` | optional | Inquiry inbox (else `site_settings.email`, else From) |
+
+Missing Resend config redirects back to `/?contact=config` with an on-page message pointing visitors to email directly.
+
 ## TODO (not yet implemented)
 
 - Forms for creating/editing jobs, clients, updates, approvals (admin)
 - Document upload (Supabase Storage)
-- Contact form submission handler (`/api/contact`)
 - Email notifications (e.g., via Resend) for new approvals
 - Generated DB types (`supabase gen types typescript`)

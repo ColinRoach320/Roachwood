@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { galleryPublicUrl } from "@/lib/storage";
+import { ContactFeedback } from "@/components/marketing/ContactFeedback";
 import type {
   Testimonial,
   GalleryItem,
@@ -15,7 +16,12 @@ const GALLERY_FALLBACK = [
   "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=600&q=80",
 ];
 
-export default async function HomePage() {
+interface PageProps {
+  searchParams: Promise<{ contact?: string }>;
+}
+
+export default async function HomePage({ searchParams }: PageProps) {
+  const { contact: contactStatus } = await searchParams;
   const supabase = await createClient();
 
   const [testimonialsRes, galleryRes, settingsRes] = await Promise.all([
@@ -431,6 +437,7 @@ export default async function HomePage() {
           action="/api/contact"
           method="post"
         >
+          <ContactFeedback status={contactStatus} fallbackEmail={email} />
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <label
@@ -444,6 +451,7 @@ export default async function HomePage() {
                 name="first_name"
                 type="text"
                 placeholder="John"
+                autoComplete="given-name"
                 className="bg-charcoal-700 border border-gold-500/15 text-charcoal-50 placeholder:text-charcoal-400/60 px-4 py-3.5 text-sm focus:outline-none focus:border-gold-500 transition"
               />
             </div>
@@ -459,6 +467,7 @@ export default async function HomePage() {
                 name="last_name"
                 type="text"
                 placeholder="Smith"
+                autoComplete="family-name"
                 className="bg-charcoal-700 border border-gold-500/15 text-charcoal-50 placeholder:text-charcoal-400/60 px-4 py-3.5 text-sm focus:outline-none focus:border-gold-500 transition"
               />
             </div>
@@ -475,7 +484,9 @@ export default async function HomePage() {
               id="email"
               name="email"
               type="email"
+              required
               placeholder="john@email.com"
+              autoComplete="email"
               className="bg-charcoal-700 border border-gold-500/15 text-charcoal-50 placeholder:text-charcoal-400/60 px-4 py-3.5 text-sm focus:outline-none focus:border-gold-500 transition"
             />
           </div>
