@@ -177,7 +177,7 @@ export default async function HomePage() {
             {
               num: "03",
               title: "Laminate Countertops",
-              copy: "Precision-fit laminate surfaces with clean seams and careful edge work — durable, well-installed counters that hold up to daily use.",
+              copy: "Precision-fit laminate surfaces with clean seams, careful edge work, and scribing tight to the wall — durable, well-installed counters that hold up to daily use.",
             },
             {
               num: "04",
