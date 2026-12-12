@@ -178,7 +178,18 @@ Invite the partner from `/admin/team` as **Owner**. Password reset is `/login/fo
 
 Money in the operations API is integer cents. Existing invoice, estimate, and expense columns stay numeric dollars so the current workshop screens keep working; conversion happens at the API boundary.
 
-Apply `supabase/migrations/0018_ops_foundation.sql` before using inquiries, the owner role, or the tax setting. Apply `0019_expenses.sql` before the expense API, receipt uploads, or the Notion import.
+Apply `0018_ops_foundation.sql`, then `0019_expenses.sql`, then `0020_project_lines.sql`. Projects are the existing jobs. Line-item totals use `site_settings.sales_tax_rate` and are recomputed on read.
+
+- `GET/POST /api/v1/clients`, `GET/PATCH /api/v1/clients/{id}`
+- `POST /api/v1/clients/{id}/portal-invite` — returns 503 and sends nothing when Resend is not configured
+- `POST /api/v1/inquiries/{id}/convert` — one client and one lead project; a second call returns the same pair
+- `GET/POST /api/v1/projects`
+- `GET /api/v1/projects/{id}` — totals, line items, expenses, invoices
+- `POST /api/v1/projects/{id}/line-items` and `PATCH` for a batch of add, update, and remove
+- `PATCH/DELETE /api/v1/projects/{id}/line-items/{lineId}`
+- `GET /api/v1/projects/{id}/history`
+
+A stale version returns 409. Line-item creates require `Idempotency-Key`.
 
 Expense API (owners and admins, integer cents):
 

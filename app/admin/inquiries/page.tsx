@@ -1,3 +1,4 @@
+import { ConvertInquiryButton } from "@/components/admin/ConvertInquiryButton";
 import { Card } from "@/components/ui/Card";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
@@ -30,8 +31,8 @@ export default async function InquiriesPage() {
         <p className="rw-eyebrow">Inquiries</p>
         <h1 className="rw-display mt-2 text-3xl">Project inquiries</h1>
         <p className="mt-2 max-w-2xl text-sm text-charcoal-400">
-          Submissions from the public contact form. New inquiries can be
-          turned into a client and project once that step is available.
+          Submissions from the public contact form. Turn a new inquiry into
+          a client and a lead project.
         </p>
       </div>
 
@@ -72,7 +73,10 @@ export default async function InquiriesPage() {
                         <p className="mt-1 max-w-md text-xs text-charcoal-400">{row.message}</p>
                       ) : null}
                     </td>
-                    <td className="px-6 py-4 capitalize text-charcoal-200">{row.status}</td>
+                    <td className="px-6 py-4">
+                      <div className="capitalize text-charcoal-200">{row.status}</div>
+                      {row.status === "new" ? <ConvertInquiryButton inquiryId={row.id} /> : null}
+                    </td>
                   </tr>
                 );
               })
