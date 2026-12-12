@@ -11,6 +11,16 @@ const MESSAGES: Record<
     text: () =>
       "Thanks — your inquiry was sent. We’ll get back to you shortly.",
   },
+  saved: {
+    tone: "ok",
+    text: () =>
+      "Thanks — we saved your inquiry and will follow up shortly.",
+  },
+  limited: {
+    tone: "err",
+    text: (email) =>
+      `Too many submissions from this network. Email us directly at ${email}.`,
+  },
   invalid: {
     tone: "err",
     text: () =>

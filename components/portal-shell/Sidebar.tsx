@@ -14,6 +14,7 @@ import {
   FileCheck2,
   HardHat,
   ShieldCheck,
+  Inbox,
   CreditCard,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -38,6 +39,7 @@ const ADMIN_BASE: NavItem[] = [
   { href: "/admin/estimates", label: "Estimates", icon: ClipboardList },
   { href: "/admin/invoices", label: "Invoices", icon: Receipt },
   { href: "/admin/expenses", label: "Expenses", icon: Wallet },
+  { href: "/admin/inquiries", label: "Inquiries", icon: Inbox },
   { href: "/admin/subcontractors", label: "Subcontractors", icon: HardHat },
   { href: "/admin/documents", label: "Documents", icon: FileText },
   { href: "/admin/content", label: "Site Content", icon: Globe },
@@ -75,12 +77,12 @@ export function Sidebar({ scope, role, badges }: Props) {
   const pathname = usePathname();
   const items: NavItem[] =
     scope === "admin"
-      ? role === "super_admin"
-        ? [
-            ...ADMIN_BASE,
-            { href: "/admin/team", label: "Team", icon: ShieldCheck },
-          ]
-        : ADMIN_BASE
+      ? [
+          ...ADMIN_BASE,
+          ...(role === "super_admin" || role === "owner"
+            ? [{ href: "/admin/team", label: "Team", icon: ShieldCheck }]
+            : []),
+        ]
       : PORTAL_ITEMS;
 
   return (

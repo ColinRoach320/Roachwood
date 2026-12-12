@@ -17,6 +17,7 @@ function readForm(formData: FormData) {
     google_review_url: get("google_review_url") || null,
     houzz_url: get("houzz_url") || null,
     instagram_url: get("instagram_url") || null,
+    sales_tax_rate: get("sales_tax_rate"),
   };
 }
 
@@ -31,6 +32,18 @@ export async function updateSiteSettings(
 
   if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
     errors.email = "Invalid email.";
+  }
+  const taxRaw = input.sales_tax_rate.trim();
+  let salesTaxRate = 0;
+  if (taxRaw) {
+    if (!/^\d+(\.\d{1,4})?$/.test(taxRaw)) {
+      errors.sales_tax_rate = "Enter a percent such as 8.05.";
+    } else {
+      salesTaxRate = Number(taxRaw);
+      if (salesTaxRate < 0 || salesTaxRate >= 100) {
+        errors.sales_tax_rate = "Enter a percent from 0 up to but not including 100.";
+      }
+    }
   }
   for (const [field, val] of [
     ["google_review_url", input.google_review_url],
@@ -48,7 +61,16 @@ export async function updateSiteSettings(
   const supabase = await createClient();
   const { error } = await supabase
     .from("site_settings")
-    .update(input)
+    .update({
+      phone: input.phone,
+      email: input.email,
+      service_area: input.service_area,
+      tagline: input.tagline,
+      google_review_url: input.google_review_url,
+      houzz_url: input.houzz_url,
+      instagram_url: input.instagram_url,
+      sales_tax_rate: salesTaxRate,
+    })
     .eq("id", 1);
   if (error) return fail(error.message);
 

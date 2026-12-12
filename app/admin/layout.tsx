@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/portal-shell/Sidebar";
 import { Topbar } from "@/components/portal-shell/Topbar";
 import { BottomNav } from "@/components/portal-shell/BottomNav";
+import { canEnterAdmin } from "@/lib/ops/roles";
 
 export default async function AdminLayout({
   children,
@@ -22,8 +23,7 @@ export default async function AdminLayout({
     .single<{ role: string; full_name: string | null; email: string | null }>();
 
   const role = profile?.role ?? "";
-  const isAdmin = role === "admin" || role === "super_admin" || role === "staff";
-  if (!isAdmin) redirect("/portal");
+  if (!canEnterAdmin(role)) redirect("/portal");
 
   return (
     <div className="min-h-screen bg-charcoal-900">

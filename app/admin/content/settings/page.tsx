@@ -28,6 +28,7 @@ export default async function SiteSettingsPage() {
     google_review_url: null,
     houzz_url: null,
     instagram_url: null,
+    sales_tax_rate: 0,
     updated_at: new Date().toISOString(),
   };
 

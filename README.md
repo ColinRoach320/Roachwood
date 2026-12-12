@@ -54,15 +54,13 @@ npm install
 
 ### 2. Configure environment
 
-`.env.local` is **already present** with the Supabase project credentials. The template lives in [.env.local.example](./.env.local.example).
+Copy [.env.local.example](./.env.local.example) to `.env.local` and fill in the values. Never commit `.env.local`. The same template is at [.env.example](./.env.example).
 
 > ⚠️ The `SUPABASE_SERVICE_ROLE_KEY` bypasses RLS. Never commit it; never expose it to the browser.
 
 ### 3. Apply the database migration
 
-Open Supabase Studio → SQL Editor → paste [supabase/migrations/0001_init.sql](./supabase/migrations/0001_init.sql) → run.
-
-This creates: `profiles`, `clients`, `jobs`, `job_updates`, `approvals`, `documents`, plus RLS policies and a trigger that creates a `profile` row on signup.
+Apply every file in [supabase/migrations](./supabase/migrations) in order (SQL editor or `supabase db push`). `0001_init.sql` creates the core tables. Later files add estimates, invoices, expenses, and the operations columns in `0018_ops_foundation.sql`.
 
 ### 4. Promote yourself to admin
 
@@ -141,23 +139,48 @@ npm run build        # next build
 npm run start        # next start
 npm run lint         # next lint
 npm run typecheck    # tsc --noEmit
+npm test             # money, concurrency, and invoice-status tests
 ```
 
 ## Contact form
 
-The homepage “Start a Project” form `POST`s to [`/api/contact`](./app/api/contact/route.ts). Delivery uses Resend:
+The homepage “Start a Project” form `POST`s to [`/api/contact`](./app/api/contact/route.ts).
+
+The handler saves a row in `inquiries` (visible at `/admin/inquiries`) and emails `info@roachwood.co`. Spam protection is a hidden honeypot plus a 5-per-hour rate limit. Cloudflare Turnstile is enforced only when both Turnstile env vars are set.
 
 | Variable | Required | Purpose |
 | -------- | -------- | ------- |
-| `RESEND_API_KEY` | yes | Resend API key |
-| `RESEND_FROM_EMAIL` | yes | Verified From address |
+| `SUPABASE_SERVICE_ROLE_KEY` | to store inquiries | Inserts the inquiry and the rate-limit row |
+| `RESEND_API_KEY` | to email | Resend API key |
+| `RESEND_FROM_EMAIL` | to email | Verified From address on `roachwood.co` |
 | `CONTACT_TO_EMAIL` | optional | Inquiry inbox (else `site_settings.email`, else From) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | optional | Turnstile widget. Set with the secret or not at all |
+| `TURNSTILE_SECRET_KEY` | optional | Turnstile siteverify secret |
 
-Missing Resend config redirects back to `/?contact=config` with an on-page message pointing visitors to email directly.
+If Resend is not configured but the inquiry was saved, the visitor sees a saved confirmation instead of an error. If neither save nor email works, the page points them at the public email address.
+
+## Business operations
+
+Auth is Supabase Auth (email and password, cookie session refreshed in `middleware.ts`). The database is Supabase Postgres with Row-Level Security. Migrations live in `supabase/migrations` and are applied in the Supabase SQL editor or with `supabase db push`. No second database is required, and nothing in this app depends on a paid Supabase, Neon, or Vercel Postgres plan.
+
+Roles:
+
+| Role | Who | Access |
+| ---- | --- | ------ |
+| `owner` | Colin and his partner | Workshop, team invites, invoices, expenses |
+| `super_admin`, `admin` | Existing operator accounts | Same workshop access as owner |
+| `staff` | Field help | Can open `/admin`; database policies still deny writes |
+| `client` | Customers | Their own jobs, invoices, and documents |
+
+Invite the partner from `/admin/team` as **Owner**. Password reset is `/login/forgot`. Add `https://roachwood.co/auth/callback` to the Supabase Auth redirect allow list, and set `NEXT_PUBLIC_APP_URL` to the public origin.
+
+`site_settings.sales_tax_rate` is an Arizona TPT **percent** (8.05 means 8.05%). It defaults to 0. Set it under Site Content → settings. Do not guess the city rate in code.
+
+Money in the operations API is integer cents. Existing invoice, estimate, and expense columns stay numeric dollars so the current workshop screens keep working; conversion happens at the API boundary.
+
+Apply `supabase/migrations/0018_ops_foundation.sql` before using inquiries, the owner role, or the tax setting.
 
 ## TODO (not yet implemented)
 
-- Forms for creating/editing jobs, clients, updates, approvals (admin)
-- Document upload (Supabase Storage)
-- Email notifications (e.g., via Resend) for new approvals
 - Generated DB types (`supabase gen types typescript`)
+- Per-page read-only enforcement for the `staff` role (RLS already blocks writes)

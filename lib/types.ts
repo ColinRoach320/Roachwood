@@ -4,7 +4,7 @@
  * stabilizes.
  */
 
-export type Role = "admin" | "super_admin" | "staff" | "client";
+export type Role = "owner" | "admin" | "super_admin" | "staff" | "client";
 
 export type JobStatus =
   | "lead"
@@ -209,6 +209,8 @@ export interface SiteSettings {
   google_review_url: string | null;
   houzz_url: string | null;
   instagram_url: string | null;
+  /** Arizona TPT as a percent. 8.05 means 8.05%. 0 until Colin sets it. */
+  sales_tax_rate: number;
   updated_at: string;
 }
 

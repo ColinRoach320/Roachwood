@@ -69,6 +69,25 @@ export function SiteSettingsForm({ settings, action }: Props) {
               Currently used on the home page hero.
             </p>
           </div>
+
+          <div>
+            <Label htmlFor="sales_tax_rate">Sales tax percent</Label>
+            <Input
+              id="sales_tax_rate"
+              name="sales_tax_rate"
+              inputMode="decimal"
+              defaultValue={
+                settings.sales_tax_rate ? String(settings.sales_tax_rate) : ""
+              }
+              placeholder="0"
+            />
+            <FieldError name="sales_tax_rate" />
+            <p className="mt-1 text-xs text-charcoal-500">
+              Arizona TPT for the job city, as a percent. 8.05 means 8.05%.
+              Leave blank for 0 until you confirm the current rate. Invoices
+              copy this rate when they are created.
+            </p>
+          </div>
         </div>
 
         <div className="border-t border-charcoal-700 pt-6">

@@ -1,7 +1,8 @@
+import { isOperator } from "@/lib/ops/roles";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Verify the request comes from a signed-in admin or super admin.
+ * Verify the request comes from a signed-in owner, admin, or super admin.
  * Used by the PDF route handlers and the email server actions —
  * they fetch with the service role, but we still require an admin
  * session so the URLs aren't world-readable.
@@ -21,6 +22,5 @@ export async function requireAdmin(): Promise<{ ok: boolean }> {
     .select("role")
     .eq("id", user.id)
     .single<{ role: string }>();
-  const role = profile?.role ?? "";
-  return { ok: role === "admin" || role === "super_admin" };
+  return { ok: isOperator(profile?.role) };
 }

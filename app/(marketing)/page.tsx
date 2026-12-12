@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import Script from "next/script";
 import { createClient } from "@/lib/supabase/server";
 import { galleryPublicUrl } from "@/lib/storage";
 import { ContactFeedback } from "@/components/marketing/ContactFeedback";
@@ -66,6 +67,7 @@ export default async function HomePage({ searchParams }: PageProps) {
   const phoneHref = `tel:${(settings?.phone ?? "").replace(/[^0-9+]/g, "") || "+15863440982"}`;
   const email = settings?.email ?? "info@roachwood.co";
   const serviceArea = settings?.service_area ?? "Scottsdale & Greater Phoenix Area";
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
 
   return (
     <>
@@ -433,11 +435,21 @@ export default async function HomePage({ searchParams }: PageProps) {
         </div>
 
         <form
-          className="flex flex-col gap-5"
+          className="relative flex flex-col gap-5"
           action="/api/contact"
           method="post"
         >
           <ContactFeedback status={contactStatus} fallbackEmail={email} />
+          <div className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true">
+            <label htmlFor="company_website">Company website</label>
+            <input
+              id="company_website"
+              name="company_website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <label
@@ -545,6 +557,13 @@ export default async function HomePage({ searchParams }: PageProps) {
               className="bg-charcoal-700 border border-gold-500/15 text-charcoal-50 placeholder:text-charcoal-400/60 px-4 py-3.5 text-sm h-32 resize-none focus:outline-none focus:border-gold-500 transition"
             />
           </div>
+
+          {turnstileSiteKey ? (
+            <>
+              <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
+              <div className="cf-turnstile" data-sitekey={turnstileSiteKey} />
+            </>
+          ) : null}
 
           <button
             type="submit"

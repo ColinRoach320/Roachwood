@@ -17,6 +17,7 @@ interface Props {
 }
 
 const ROLE_OPTIONS = [
+  { value: "owner", label: "Owner" },
   { value: "super_admin", label: "Super admin" },
   { value: "admin", label: "Admin" },
   { value: "staff", label: "Staff" },
