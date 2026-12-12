@@ -9,21 +9,21 @@ import { InviteTeamMemberForm } from "@/components/admin/InviteTeamMemberForm";
 import { TeamRowActions } from "@/components/admin/TeamRowActions";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
+import { canManageTeam } from "@/lib/ops/roles";
 import { inviteTeamMember } from "./actions";
 
 const ROLE_LABEL: Record<string, string> = {
+  owner: "Owner",
   super_admin: "Super admin",
   admin: "Admin",
   staff: "Staff",
 };
 
 const ROLE_TONE: Record<string, string> = {
-  super_admin:
-    "bg-gold-500/15 border-gold-500/40 text-gold-300",
-  admin:
-    "bg-blue-500/15 border-blue-500/40 text-blue-300",
-  staff:
-    "bg-charcoal-700/60 border-charcoal-600 text-charcoal-200",
+  owner: "bg-gold-500/15 border-gold-500/40 text-gold-300",
+  super_admin: "bg-gold-500/15 border-gold-500/40 text-gold-300",
+  admin: "bg-blue-500/15 border-blue-500/40 text-blue-300",
+  staff: "bg-charcoal-700/60 border-charcoal-600 text-charcoal-200",
 };
 
 export default async function TeamPage() {
@@ -38,14 +38,14 @@ export default async function TeamPage() {
     .select("role")
     .eq("id", user.id)
     .single<{ role: string }>();
-  if (me?.role !== "super_admin") redirect("/admin");
+  if (!canManageTeam(me?.role)) redirect("/admin");
 
   // Service role joins profile + auth.users for email/last_sign_in.
   const admin = createAdminClient();
   const { data: profiles } = await admin
     .from("profiles")
     .select("id, role, full_name, email, created_at")
-    .in("role", ["super_admin", "admin", "staff"])
+    .in("role", ["owner", "super_admin", "admin", "staff"])
     .order("created_at", { ascending: true });
 
   return (
@@ -54,9 +54,9 @@ export default async function TeamPage() {
         <p className="rw-eyebrow">Team</p>
         <h1 className="rw-display mt-2 text-3xl">Team management</h1>
         <p className="mt-2 max-w-2xl text-sm text-charcoal-400">
-          Invite staff and admins, change their role, or remove them. Only
-          super admins see this page. Staff have read-only access (gating
-          per-page is a follow-up; today the role exists in the schema).
+          Invite Colin&apos;s partner as an owner, or add staff and admins.
+          Owners and super admins see this page. Staff can open the
+          workshop but database policies still block their writes.
         </p>
       </div>
 

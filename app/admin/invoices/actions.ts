@@ -5,6 +5,8 @@ import { stripe } from "@/lib/stripe";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { type ActionState, fail, ok } from "@/lib/actions";
 import { parseNumber, roundMoney } from "@/lib/utils";
+import { dollarsToCents } from "@/lib/ops/money";
+import { syncInvoiceFromPayments } from "@/lib/ops/payment-api";
 import { computeLineTotals, parseLineItemsJson } from "@/lib/lineItems";
 import type { InvoiceStatus, InvoiceDraw } from "@/lib/types";
 
@@ -349,30 +351,41 @@ export async function recordInvoicePayment(
 ): Promise<ActionState> {
   const amount = parseNumber(formData.get("amount"));
   if (amount <= 0) return fail("Enter a positive amount.");
+  const methodRaw = String(formData.get("method") ?? "check");
+  const method = ["check", "cash", "zelle", "venmo"].includes(methodRaw) ? methodRaw : "check";
+  const amountCents = dollarsToCents(amount);
 
-  const supabase = await createClient();
-  const { data: existing, error: readErr } = await supabase
+  const admin = createAdminClient();
+  const { count } = await admin
+    .from("invoice_draws")
+    .select("id", { count: "exact", head: true })
+    .eq("invoice_id", id);
+  if ((count ?? 0) > 0) {
+    return fail("This invoice is split into draws. Record the payment on a draw.");
+  }
+  const { data: existing, error: readErr } = await admin
     .from("invoices")
-    .select("amount_paid, total, job_id")
+    .select("status, total, amount_paid, job_id")
     .eq("id", id)
-    .single<{ amount_paid: number; total: number; job_id: string }>();
+    .single<{ status: string; total: number; amount_paid: number; job_id: string }>();
   if (readErr || !existing) return fail(readErr?.message ?? "Invoice not found.");
+  if (existing.status === "draft" || existing.status === "void") {
+    return fail(existing.status === "void" ? "A void invoice cannot take a payment." : "Send the invoice before recording a payment.");
+  }
+  const balance = Math.round(Number(existing.total) * 100) - Math.round(Number(existing.amount_paid ?? 0) * 100);
+  if (amountCents > balance) return fail("Payment is larger than the remaining balance.");
 
-  const nextPaid = Number(existing.amount_paid ?? 0) + amount;
-  const fullyPaid = nextPaid >= Number(existing.total ?? 0) - 0.005;
-
-  const { error } = await supabase
-    .from("invoices")
-    .update({
-      amount_paid: nextPaid,
-      status: fullyPaid ? "paid" : undefined,
-      paid_at: fullyPaid ? new Date().toISOString() : null,
-    })
-    .eq("id", id);
+  const { error } = await admin.from("payments").insert({
+    invoice_id: id,
+    amount_cents: amountCents,
+    method,
+  });
   if (error) return fail(error.message);
+  const synced = await syncInvoiceFromPayments(admin, id);
+  if (!synced.ok) return fail(synced.message);
 
   revalidatePath(`/admin/invoices/${id}`);
   revalidatePath("/admin/invoices");
   revalidatePath(`/admin/jobs/${existing.job_id}`);
-  return ok(fullyPaid ? "Payment recorded — invoice paid in full." : "Payment recorded.");
+  return ok(synced.status === "paid" ? "Payment recorded — invoice paid in full." : "Payment recorded.");
 }

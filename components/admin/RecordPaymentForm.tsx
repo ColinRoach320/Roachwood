@@ -18,6 +18,20 @@ export function RecordPaymentForm({ action, remaining }: Props) {
   return (
     <FormShell state={state}>
       <form action={formAction} className="flex items-end gap-3">
+        <div className="w-40">
+          <Label htmlFor="method">Method</Label>
+          <select
+            id="method"
+            name="method"
+            defaultValue="check"
+            className="w-full rounded-md border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-charcoal-50"
+          >
+            <option value="check">Check</option>
+            <option value="cash">Cash</option>
+            <option value="zelle">Zelle</option>
+            <option value="venmo">Venmo</option>
+          </select>
+        </div>
         <div className="flex-1">
           <Label htmlFor="amount">Record payment (USD)</Label>
           <Input

@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { canManageTeam } from "@/lib/ops/roles";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { type ActionState, fail, ok } from "@/lib/actions";
 
-const ALLOWED_ROLES = ["super_admin", "admin", "staff"] as const;
+const ALLOWED_ROLES = ["owner", "super_admin", "admin", "staff"] as const;
 type TeamRole = (typeof ALLOWED_ROLES)[number];
 
-async function requireSuperAdmin(): Promise<{ ok: boolean }> {
+async function requireTeamManager(): Promise<{ ok: boolean }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -18,7 +19,7 @@ async function requireSuperAdmin(): Promise<{ ok: boolean }> {
     .select("role")
     .eq("id", user.id)
     .single<{ role: string }>();
-  return { ok: profile?.role === "super_admin" };
+  return { ok: canManageTeam(profile?.role) };
 }
 
 function readInviteForm(formData: FormData) {
@@ -38,8 +39,8 @@ export async function inviteTeamMember(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const auth = await requireSuperAdmin();
-  if (!auth.ok) return fail("Only super admins can invite team members.");
+  const auth = await requireTeamManager();
+  if (!auth.ok) return fail("Only owners can invite team members.");
 
   const input = readInviteForm(formData);
   const errors: Record<string, string> = {};
@@ -77,8 +78,8 @@ export async function updateTeamMemberRole(
   userId: string,
   role: string,
 ): Promise<ActionState> {
-  const auth = await requireSuperAdmin();
-  if (!auth.ok) return fail("Only super admins can change roles.");
+  const auth = await requireTeamManager();
+  if (!auth.ok) return fail("Only owners can change roles.");
   if (!ALLOWED_ROLES.includes(role as TeamRole)) {
     return fail("Invalid role.");
   }
@@ -97,8 +98,8 @@ export async function updateTeamMemberRole(
 export async function removeTeamMember(
   userId: string,
 ): Promise<ActionState> {
-  const auth = await requireSuperAdmin();
-  if (!auth.ok) return fail("Only super admins can remove members.");
+  const auth = await requireTeamManager();
+  if (!auth.ok) return fail("Only owners can remove members.");
 
   // Block removing yourself — easy to lock the account out.
   const supabase = await createClient();

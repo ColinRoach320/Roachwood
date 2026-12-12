@@ -4,26 +4,23 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionState, fail, ok } from "@/lib/actions";
 import { parseNumber } from "@/lib/utils";
-import type { ExpenseCategory } from "@/lib/types";
+import { isExpenseCategory } from "@/lib/ops/expense-categories";
+import type { VendorKey } from "@/lib/types";
 
-const VALID_CATEGORIES: ExpenseCategory[] = [
-  "materials",
-  "labor",
-  "subcontractor",
-  "equipment",
-  "other",
-];
+const VALID_VENDORS: VendorKey[] = ["home_depot", "lowes", "rockler", "amazon", "other"];
 
 function readExpenseForm(formData: FormData) {
   const get = (k: string) => {
     const v = formData.get(k);
     return typeof v === "string" ? v.trim() : "";
   };
-  const cat = get("category") as ExpenseCategory;
+  const cat = get("category");
+  const vendorKey = get("vendor_key") as VendorKey;
   return {
-    job_id: get("job_id"),
+    job_id: get("job_id") || null,
     vendor: get("vendor") || null,
-    category: VALID_CATEGORIES.includes(cat) ? cat : null,
+    vendor_key: VALID_VENDORS.includes(vendorKey) ? vendorKey : "other",
+    category: isExpenseCategory(cat) ? cat : null,
     amount: parseNumber(formData.get("amount")),
     date: get("date") || new Date().toISOString().slice(0, 10),
     notes: get("notes") || null,
@@ -32,7 +29,7 @@ function readExpenseForm(formData: FormData) {
 
 function validateExpense(input: ReturnType<typeof readExpenseForm>) {
   const errors: Record<string, string> = {};
-  if (!input.job_id) errors.job_id = "Pick a job.";
+  if (!input.category) errors.category = "Choose a Notion category.";
   if (!(input.amount > 0)) errors.amount = "Amount must be positive.";
   return errors;
 }
@@ -51,11 +48,11 @@ export async function createExpenseRecord(
     .from("expenses")
     .insert(input)
     .select("id, job_id")
-    .single<{ id: string; job_id: string }>();
+    .single<{ id: string; job_id: string | null }>();
   if (error || !data) return fail(error?.message ?? "Could not save expense.");
 
   revalidatePath("/admin/expenses");
-  revalidatePath(`/admin/jobs/${data.job_id}`);
+  if (data.job_id) revalidatePath(`/admin/jobs/${data.job_id}`);
   return ok("Expense logged.", `/admin/expenses`);
 }
 
@@ -75,7 +72,7 @@ export async function updateExpenseRecord(
 
   revalidatePath("/admin/expenses");
   revalidatePath(`/admin/expenses/${id}`);
-  revalidatePath(`/admin/jobs/${input.job_id}`);
+  if (input.job_id) revalidatePath(`/admin/jobs/${input.job_id}`);
   return ok("Expense updated.", `/admin/expenses`);
 }
 
@@ -84,7 +81,10 @@ export async function deleteExpenseRecord(
   jobId: string,
 ): Promise<ActionState> {
   const supabase = await createClient();
-  const { error } = await supabase.from("expenses").delete().eq("id", id);
+  const { error } = await supabase
+    .from("expenses")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id);
   if (error) return fail(error.message);
   revalidatePath("/admin/expenses");
   revalidatePath(`/admin/jobs/${jobId}`);

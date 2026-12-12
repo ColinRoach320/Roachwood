@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Boxes, HardHat, Users, Wrench, Package } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   Card,
   CardHeader,
@@ -11,16 +11,14 @@ import { ExpenseCategoryBadge } from "@/components/ui/Badge";
 import { SearchInput } from "@/components/admin/SearchInput";
 import { StatusFilter } from "@/components/admin/StatusFilter";
 import { createClient } from "@/lib/supabase/server";
+import { NOTION_CATEGORIES } from "@/lib/ops/expense-categories";
 import { formatDate, formatMoney } from "@/lib/utils";
-import type { Expense, ExpenseCategory, Job } from "@/lib/types";
+import type { Expense, Job } from "@/lib/types";
 
-const CATEGORY_OPTIONS: { value: ExpenseCategory; label: string; icon: React.ElementType }[] = [
-  { value: "materials", label: "Materials", icon: Boxes },
-  { value: "labor", label: "Labor", icon: HardHat },
-  { value: "subcontractor", label: "Subcontractor", icon: Users },
-  { value: "equipment", label: "Equipment", icon: Wrench },
-  { value: "other", label: "Other", icon: Package },
-];
+const CATEGORY_OPTIONS = NOTION_CATEGORIES.map((category) => ({
+  value: category.slug,
+  label: category.label,
+}));
 
 interface PageProps {
   searchParams: Promise<{ q?: string; status?: string }>;
@@ -35,11 +33,13 @@ export default async function AdminExpensesPage({ searchParams }: PageProps) {
   // breakdown stable as Colin clicks pills.
   const { data: allExpenses } = await supabase
     .from("expenses")
-    .select("amount, category");
+    .select("amount, category")
+    .is("deleted_at", null);
 
   let query = supabase
     .from("expenses")
     .select("*")
+    .is("deleted_at", null)
     .order("date", { ascending: false });
   if (status) query = query.eq("category", status);
   if (q && q.trim()) {
@@ -50,7 +50,11 @@ export default async function AdminExpensesPage({ searchParams }: PageProps) {
   const { data: expenses } = await query;
 
   const jobIds = Array.from(
-    new Set(((expenses ?? []) as Expense[]).map((e) => e.job_id)),
+    new Set(
+      ((expenses ?? []) as Expense[])
+        .map((e) => e.job_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
   );
   const { data: jobs } = jobIds.length
     ? await supabase.from("jobs").select("id, title").in("id", jobIds)
@@ -84,9 +88,14 @@ export default async function AdminExpensesPage({ searchParams }: PageProps) {
           <p className="rw-eyebrow">Expenses</p>
           <h1 className="rw-display mt-2 text-3xl">Expenses</h1>
         </div>
-        <ButtonLink href="/admin/expenses/new">
-          <Plus className="h-4 w-4" /> Log expense
-        </ButtonLink>
+        <div className="flex gap-2">
+          <ButtonLink href="/admin/expenses/import" variant="secondary">
+            Import CSV
+          </ButtonLink>
+          <ButtonLink href="/admin/expenses/new">
+            <Plus className="h-4 w-4" /> Log expense
+          </ButtonLink>
+        </div>
       </div>
 
       {/* Breakdown — grand total + per-category, always visible */}
@@ -105,14 +114,12 @@ export default async function AdminExpensesPage({ searchParams }: PageProps) {
         </div>
         <div className="mt-5 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {CATEGORY_OPTIONS.map((c) => {
-            const Icon = c.icon;
             return (
               <div
                 key={c.value}
                 className="rounded-lg border border-charcoal-700 bg-charcoal-900/60 p-3"
               >
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-charcoal-400">
-                  <Icon className="h-3.5 w-3.5" strokeWidth={1.6} />
+                <div className="text-[10px] uppercase tracking-[0.18em] text-charcoal-400">
                   {c.label}
                 </div>
                 <p className="mt-1.5 font-display text-lg text-charcoal-50 tabular-nums">
@@ -172,7 +179,7 @@ export default async function AdminExpensesPage({ searchParams }: PageProps) {
               </tr>
             ) : (
               (expenses as Expense[]).map((e) => {
-                const job = jobMap.get(e.job_id);
+                const job = e.job_id ? jobMap.get(e.job_id) : undefined;
                 return (
                   <tr key={e.id} className="hover:bg-charcoal-700/30 transition">
                     <td className="px-6 py-3 text-charcoal-300">

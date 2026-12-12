@@ -43,17 +43,14 @@ export function ExpenseForm({
       <form action={formAction} className="space-y-6">
         <div className="grid gap-5 md:grid-cols-2">
           <div>
-            <Label htmlFor="job_id">Job *</Label>
+            <Label htmlFor="job_id">Project</Label>
             <select
               id="job_id"
               name="job_id"
               defaultValue={expense?.job_id ?? defaultJobId ?? ""}
-              required
               className={inputClass}
             >
-              <option value="" disabled>
-                Select a job…
-              </option>
+              <option value="">Overhead — no project</option>
               {jobs.map((j) => (
                 <option key={j.id} value={j.id}>
                   {j.title}
@@ -66,16 +63,33 @@ export function ExpenseForm({
 
           <div className="md:col-span-2">
             <Label>Category</Label>
-            <CategoryPicker defaultValue={expense?.category ?? ""} />
+            <CategoryPicker defaultValue={expense?.category ?? "materials"} />
+            <FieldError name="category" />
           </div>
 
           <div>
-            <Label htmlFor="vendor">Vendor</Label>
+            <Label htmlFor="vendor_key">Vendor</Label>
+            <select
+              id="vendor_key"
+              name="vendor_key"
+              defaultValue={expense?.vendor_key ?? "other"}
+              className={inputClass}
+            >
+              <option value="home_depot">Home Depot</option>
+              <option value="lowes">Lowe&apos;s</option>
+              <option value="rockler">Rockler</option>
+              <option value="amazon">Amazon</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          <div>
+            <Label htmlFor="vendor">Vendor detail</Label>
             <Input
               id="vendor"
               name="vendor"
               defaultValue={expense?.vendor ?? ""}
-              placeholder="Home Depot, J. Smith Plumbing…"
+              placeholder="Store, account, or subcontractor name"
             />
           </div>
 

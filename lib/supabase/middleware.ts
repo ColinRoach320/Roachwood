@@ -3,6 +3,7 @@ import {
   type CookieOptions,
 } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { canEnterAdmin } from "@/lib/ops/roles";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
@@ -52,8 +53,7 @@ export async function updateSession(request: NextRequest) {
       .eq("id", user.id)
       .single<{ role: string }>();
     const role = profile?.role ?? "";
-    const allowed = role === "admin" || role === "super_admin" || role === "staff";
-    if (!allowed) {
+    if (!canEnterAdmin(role)) {
       const url = request.nextUrl.clone();
       url.pathname = "/portal";
       return NextResponse.redirect(url);
