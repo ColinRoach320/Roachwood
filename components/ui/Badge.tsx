@@ -84,8 +84,11 @@ export function EstimateStatusBadge({ status }: { status: EstimateStatus }) {
 const invoiceStatusTone: Record<InvoiceStatus, Tone> = {
   draft: "neutral",
   sent: "blue",
+  viewed: "blue",
+  partially_paid: "amber",
   paid: "green",
   overdue: "red",
+  void: "neutral",
 };
 
 export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {

@@ -189,7 +189,17 @@ Apply `0018_ops_foundation.sql`, then `0019_expenses.sql`, then `0020_project_li
 - `PATCH/DELETE /api/v1/projects/{id}/line-items/{lineId}`
 - `GET /api/v1/projects/{id}/history`
 
-A stale version returns 409. Line-item creates require `Idempotency-Key`.
+A stale version on a client, project batch, or line returns 409. Line-item creates require `Idempotency-Key`.
+
+Invoices are created from project lines and frozen at creation. Deposit and progress need a percent from 1 to 100. Final bills what has not already been invoiced. Send and remind use Resend and return 503 without sending when it is not configured. Clients open `/i/{token}`.
+
+- `POST /api/v1/invoices` with `Idempotency-Key`
+- `GET/PATCH /api/v1/invoices/{id}` — PATCH only while draft
+- `POST /api/v1/invoices/{id}/send`, `/remind`, `/void`
+- `GET /api/v1/invoices/{id}/pdf`
+- `GET /api/v1/public/invoices/{token}`
+
+Apply `0021_invoices.sql` after the project line migration.
 
 Expense API (owners and admins, integer cents):
 

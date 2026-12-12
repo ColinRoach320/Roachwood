@@ -96,7 +96,7 @@ export type EstimateStatus =
   | "won"
   | "lost"
   | "no_response";
-export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue";
+export type InvoiceStatus = "draft" | "sent" | "viewed" | "partially_paid" | "paid" | "overdue" | "void";
 export type ExpenseCategory = ExpenseCategorySlug;
 
 export type VendorKey = "home_depot" | "lowes" | "rockler" | "amazon" | "other";
