@@ -194,7 +194,7 @@ Money-creating POSTs require an `Idempotency-Key` header. The workshop form at `
 
 ### Notion expense categories
 
-The Notion Expenses database is the source of truth. New expenses and the category buttons use these labels. The slug is what is stored. Import matches the Notion label, ignoring case.
+The Notion Expenses database is the source of truth. New expenses and the category buttons use these eight labels. The slug is what is stored. Import matches the Notion label, ignoring case.
 
 | Stored slug | Notion label |
 | --- | --- |
@@ -205,15 +205,27 @@ The Notion Expenses database is the source of truth. New expenses and the catego
 | `uniform_apparel` | Uniform/Apparel |
 | `ppe` | PPE |
 | `office_overhead` | Office Expense/Overhead |
+| `shop_expense` | Shop Expense |
 
-Import rules:
+Labels that import as a current category:
 
-- **Equipment** was retired in Notion and split into Uniform/Apparel and PPE. Older CSV rows may still say Equipment. The import does not guess which one. The dry-run lists them under needs review, and a real import saves the row with `needs_review` and no category.
-- **Insurance License** was removed. Those rows are kept the same way: flagged for review, not dropped.
-- Any other category that is not one of the seven labels — including a blank category — is listed in the dry-run as unmapped. Nothing is silently renamed or discarded.
-- Rows after the cutoff date are skipped so expenses entered in the app are not imported twice. Suggested cutoff: 2026-12-31.
+| CSV label | Stored as |
+| --- | --- |
+| Hardware | Materials |
+| Finish, Finishes | Materials |
+| Consumable, Consumables | Materials |
+| Software, Software subscription, Software subscriptions | Office Expense/Overhead |
+| Fuel/Mileage, fuel_mileage | Fuel |
 
-Categories from an earlier website draft are **not** live options: hardware, finishes, consumables, software, insurance, other, and fuel_mileage (Fuel replaces fuel_mileage). Rows already in the database as `labor`, `equipment`, or `other` still satisfy the check constraint so the migration does not fail. They are not on the form. Colin still needs to decide whether software subscriptions belong under Office Expense/Overhead and whether a catch-all is required.
+Needs review (saved, not dropped, no category assigned):
+
+- **Equipment** was split into Uniform/Apparel and PPE. The import does not guess which one.
+- **Insurance License** was removed.
+- **Other** is not a category. There is no catch-all.
+- A blank category.
+- Any other label, including **Labor**. Older website rows stored as `labor`, `equipment`, or `other` are cleared to needs review by `0019_expenses.sql`, with the old value kept on `source_category`.
+
+Rows after the cutoff date are skipped so expenses entered in the app are not imported twice. Suggested cutoff: 2026-12-31.
 
 ## TODO (not yet implemented)
 

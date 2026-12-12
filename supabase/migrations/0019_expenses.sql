@@ -1,10 +1,10 @@
 -- Roachwood — expense tracking for the operations API.
 --
--- Overhead expenses no longer require a job. Categories match the shop
--- list and the old materials/labor/subcontractor/equipment/other values
--- stay valid so existing rows do not fail this migration. The form only
--- offers the Notion labels. needs_review marks a Notion row whose
--- category was retired or unknown; category is left null.
+-- Overhead expenses no longer require a job. Live categories are the
+-- eight Notion labels, including Shop Expense. Rows stored as labor,
+-- equipment, or other are flagged needs_review and cleared, because
+-- those labels are not current categories. Equipment was split and
+-- cannot be guessed. Other is not a catch-all. Labor has no Notion home.
 -- Receipts live in the private receipts bucket. Deletes are soft.
 -- Notion imports are deduped by external_key and bounded by a
 -- cutoff date so rows entered in the app after the cutoff are not
@@ -18,7 +18,7 @@ alter table public.expenses
   check (
     category is null or category in (
       'materials', 'tools', 'fuel', 'subcontractor',
-      'uniform_apparel', 'ppe', 'office_overhead',
+      'uniform_apparel', 'ppe', 'office_overhead', 'shop_expense',
       'labor', 'equipment', 'other'
     )
   );
@@ -39,6 +39,24 @@ alter table public.expenses add column if not exists updated_at timestamptz not 
 alter table public.expenses add column if not exists external_key text;
 alter table public.expenses add column if not exists needs_review boolean not null default false;
 alter table public.expenses add column if not exists source_category text;
+
+-- Legacy website values are not current categories. Keep the old label
+-- on source_category and leave category empty for Colin to recategorize.
+update public.expenses
+   set source_category = coalesce(source_category, category),
+       needs_review = true,
+       category = null
+ where category in ('labor', 'equipment', 'other');
+
+alter table public.expenses drop constraint if exists expenses_category_check;
+alter table public.expenses
+  add constraint expenses_category_check
+  check (
+    category is null or category in (
+      'materials', 'tools', 'fuel', 'subcontractor',
+      'uniform_apparel', 'ppe', 'office_overhead', 'shop_expense'
+    )
+  );
 
 create unique index if not exists expenses_external_key_uidx
   on public.expenses (external_key)

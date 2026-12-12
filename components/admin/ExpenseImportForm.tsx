@@ -94,8 +94,11 @@ export function ExpenseImportForm() {
           <p className="mt-1 text-xs text-charcoal-500">
             Expected columns: Date, Amount, Category, Vendor, Notes, Project, ID.
             Category must be a Notion label: Materials, Tools, Fuel, Subcontractor,
-            Uniform/Apparel, PPE, or Office Expense/Overhead. Equipment and
-            Insurance License are kept for review and not reassigned.
+            Uniform/Apparel, PPE, Office Expense/Overhead, or Shop Expense.
+            Hardware, finishes, and consumables import as Materials. Software
+            imports as Office Expense/Overhead. Fuel/Mileage imports as Fuel.
+            Equipment, Insurance License, Other, and blank categories are kept
+            for review and not reassigned.
           </p>
         </div>
         <div>

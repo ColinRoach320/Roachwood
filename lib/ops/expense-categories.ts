@@ -2,12 +2,11 @@
  * Notion Expenses categories. The display label is the source of truth
  * for CSV import. The slug is what we store.
  *
- * These are the only categories offered on new expenses. An earlier
- * website draft used hardware, finishes, consumables, software,
- * insurance, other, and fuel_mileage. Those are not live options.
- * Rows already stored as labor, equipment, or other (the original
- * database check) stay valid so the migration does not fail; they are
- * not choices on the form.
+ * These eight are the only categories offered on new expenses.
+ * Hardware, finishes, and consumables import as Materials.
+ * Software imports as Office Expense/Overhead.
+ * Fuel/Mileage imports as Fuel.
+ * There is no Other catch-all.
  */
 export const NOTION_CATEGORIES = [
   { slug: "materials", label: "Materials" },
@@ -17,6 +16,7 @@ export const NOTION_CATEGORIES = [
   { slug: "uniform_apparel", label: "Uniform/Apparel" },
   { slug: "ppe", label: "PPE" },
   { slug: "office_overhead", label: "Office Expense/Overhead" },
+  { slug: "shop_expense", label: "Shop Expense" },
 ] as const;
 
 export type ExpenseCategorySlug = (typeof NOTION_CATEGORIES)[number]["slug"];
@@ -24,6 +24,7 @@ export type ExpenseCategorySlug = (typeof NOTION_CATEGORIES)[number]["slug"];
 export type UnmappedCategoryReason =
   | "retired_equipment"
   | "retired_insurance_license"
+  | "other"
   | "unknown"
   | "blank";
 
@@ -53,11 +54,24 @@ function slugKey(raw: string): string {
     .replace(/^_|_$/g, "");
 }
 
+/** Older labels that fold into a current Notion category. */
+const FOLDED: Record<string, ExpenseCategorySlug> = {
+  hardware: "materials",
+  finish: "materials",
+  finishes: "materials",
+  consumable: "materials",
+  consumables: "materials",
+  software: "office_overhead",
+  software_subscription: "office_overhead",
+  software_subscriptions: "office_overhead",
+  fuel_mileage: "fuel",
+};
+
 /**
  * Match a Notion CSV cell to a live category. Comparison is the display
- * label, case-insensitive, or the stored slug. Unknown labels are never
- * coerced. Equipment and Insurance License are called out because Notion
- * retired them and this import must not guess a replacement.
+ * label, case-insensitive, or the stored slug. Folded labels are mapped
+ * on purpose. Equipment, Insurance License, Other, blanks, and anything
+ * else stay unmapped for review. Nothing is guessed.
  */
 export function matchNotionCategory(raw: string | null | undefined): CategoryMatch {
   const text = raw?.trim() ?? "";
@@ -73,11 +87,20 @@ export function matchNotionCategory(raw: string | null | undefined): CategoryMat
   if (labelHit) {
     return { status: "mapped", category: labelHit.slug, label: labelHit.label };
   }
-  const slugHit = BY_SLUG.get(slugKey(text) as ExpenseCategorySlug);
+  const key = slugKey(text);
+  const slugHit = BY_SLUG.get(key as ExpenseCategorySlug);
   if (slugHit) {
     return { status: "mapped", category: slugHit.slug, label: slugHit.label };
   }
-  const key = slugKey(text);
+  const folded = FOLDED[key];
+  if (folded) {
+    const category = BY_SLUG.get(folded);
+    return {
+      status: "mapped",
+      category: folded,
+      label: category?.label ?? folded,
+    };
+  }
   if (key === "equipment") {
     return {
       status: "unmapped",
@@ -94,6 +117,14 @@ export function matchNotionCategory(raw: string | null | undefined): CategoryMat
       reason: "retired_insurance_license",
       message:
         "Insurance License was removed in Notion. The row is kept for review and not dropped.",
+    };
+  }
+  if (key === "other") {
+    return {
+      status: "unmapped",
+      raw: text,
+      reason: "other",
+      message: "There is no Other category. Saved for review so it can be recategorized or deleted.",
     };
   }
   return {

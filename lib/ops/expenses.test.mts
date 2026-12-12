@@ -9,10 +9,16 @@ const csv = [
   "Shirt,2026-11-03,40.00,Uniform/Apparel,Amazon,Kitchen remodel,notion-2",
   "Gas,2026-11-04,55.00,Fuel,,Kitchen remodel,notion-3",
   "Rent,2026-11-05,80.00,Office Expense/Overhead,,Kitchen remodel,notion-4",
+  "Dust,2026-11-06,30.00,Shop Expense,,Kitchen remodel,notion-11",
+  "Bits,2026-10-03,18.00,Hardware,,Kitchen remodel,notion-7",
+  "Stain,2026-10-07,22.00,Consumable,,Kitchen remodel,notion-12",
+  "QuickBooks,2026-10-08,15.00,Software,,Kitchen remodel,notion-13",
+  "Miles,2026-10-09,40.00,Fuel/Mileage,,Kitchen remodel,notion-14",
   "Saw blades,2026-10-01,15.00,Equipment,Home Depot,Kitchen remodel,notion-5",
   "License,2026-10-02,120.00,Insurance License,,Kitchen remodel,notion-6",
-  "Bits,2026-10-03,18.00,Hardware,,Kitchen remodel,notion-7",
   "Mystery,2026-10-04,9.00,,,Kitchen remodel,notion-8",
+  "Misc,2026-10-10,11.00,Other,,Kitchen remodel,notion-15",
+  "Hours,2026-10-11,90.00,Labor,,Kitchen remodel,notion-16",
   "Lunch,2027-01-03,22.00,Other,Amazon,Kitchen remodel,notion-9",
   "Gloves,2026-10-05,12.00,PPE,,Unknown job,notion-10",
   "Duplicate,2026-10-06,9.00,Tools,Lowe's,Kitchen remodel,notion-1",
@@ -27,15 +33,24 @@ const mapping = {
   externalId: "ID",
 };
 
-test("Notion labels map to slugs and retired categories stay unmapped", () => {
+test("Notion labels map to slugs and folded labels land on the current category", () => {
   assert.equal(matchNotionCategory("Tools").status, "mapped");
   assert.equal((matchNotionCategory("Uniform/Apparel") as { category: string }).category, "uniform_apparel");
-  assert.equal((matchNotionCategory("uniform/apparel") as { category: string }).category, "uniform_apparel");
+  assert.equal((matchNotionCategory("Shop Expense") as { category: string }).category, "shop_expense");
   assert.equal(
     (matchNotionCategory("Office Expense/Overhead") as { category: string }).category,
     "office_overhead",
   );
-  assert.equal((matchNotionCategory("fuel") as { category: string }).category, "fuel");
+
+  for (const raw of ["Hardware", "Finishes", "finish", "Consumable", "consumables"]) {
+    assert.equal((matchNotionCategory(raw) as { category: string }).category, "materials", raw);
+  }
+  for (const raw of ["Software", "Software subscription", "Software subscriptions"]) {
+    assert.equal((matchNotionCategory(raw) as { category: string }).category, "office_overhead", raw);
+  }
+  for (const raw of ["Fuel", "Fuel/Mileage", "fuel_mileage"]) {
+    assert.equal((matchNotionCategory(raw) as { category: string }).category, "fuel", raw);
+  }
 
   const equipment = matchNotionCategory("Equipment");
   assert.equal(equipment.status, "unmapped");
@@ -45,7 +60,11 @@ test("Notion labels map to slugs and retired categories stay unmapped", () => {
   assert.equal(license.status, "unmapped");
   if (license.status === "unmapped") assert.equal(license.reason, "retired_insurance_license");
 
-  for (const raw of ["Hardware", "Finishes", "consumables", "software", "insurance", "other", "fuel_mileage", "Labor"]) {
+  const other = matchNotionCategory("Other");
+  assert.equal(other.status, "unmapped");
+  if (other.status === "unmapped") assert.equal(other.reason, "other");
+
+  for (const raw of ["Labor", "labor", "insurance"]) {
     const match = matchNotionCategory(raw);
     assert.equal(match.status, "unmapped", raw);
     if (match.status === "unmapped") assert.equal(match.reason, "unknown", raw);
@@ -64,7 +83,17 @@ test("import preview lists unmapped rows and does not coerce them", () => {
   assert.equal(preview.errors.length, 0);
   assert.deepEqual(
     preview.ready.map((row) => row.category),
-    ["tools", "uniform_apparel", "fuel", "office_overhead"],
+    [
+      "tools",
+      "uniform_apparel",
+      "fuel",
+      "office_overhead",
+      "shop_expense",
+      "materials",
+      "materials",
+      "office_overhead",
+      "fuel",
+    ],
   );
   assert.equal(preview.ready[0].amountCents, 120000);
   assert.equal(preview.ready[0].categoryLabel, "Tools");
@@ -72,11 +101,15 @@ test("import preview lists unmapped rows and does not coerce them", () => {
   assert.equal(preview.ready[0].projectId, "job-1");
 
   assert.deepEqual(
-    preview.unmapped.map((row) => row.reason),
-    ["retired_equipment", "retired_insurance_license", "unknown", "blank"],
+    preview.unmapped.map((row) => [row.rawCategory, row.reason]),
+    [
+      ["Equipment", "retired_equipment"],
+      ["Insurance License", "retired_insurance_license"],
+      ["", "blank"],
+      ["Other", "other"],
+      ["Labor", "unknown"],
+    ],
   );
-  assert.equal(preview.unmapped[0].rawCategory, "Equipment");
-  assert.equal(preview.unmapped[2].rawCategory, "Hardware");
   assert.ok(preview.ready.every((row) => row.category !== "other"));
   assert.ok(!preview.unmapped.some((row) => row.reason === "retired_equipment" && "category" in row && (row as { category?: string }).category));
 

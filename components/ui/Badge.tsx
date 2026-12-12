@@ -100,6 +100,7 @@ const expenseCategoryTone: Record<ExpenseCategorySlug, Tone> = {
   uniform_apparel: "gold",
   ppe: "gold",
   office_overhead: "neutral",
+  shop_expense: "red",
 };
 
 export function ExpenseCategoryBadge({ category }: { category: string | null }) {
