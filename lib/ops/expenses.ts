@@ -3,25 +3,14 @@
  * preview. No database access — the API and the admin screen share this.
  */
 
+import {
+  matchNotionCategory,
+  type ExpenseCategorySlug,
+  type UnmappedCategoryReason,
+} from "./expense-categories.ts";
 import { parseDollarsToCents } from "./money.ts";
 
-export const EXPENSE_CATEGORIES = [
-  "tools",
-  "materials",
-  "hardware",
-  "finishes",
-  "consumables",
-  "fuel_mileage",
-  "subcontractor",
-  "software",
-  "insurance",
-  "other",
-] as const;
-
-export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
-
-/** Still accepted so rows logged before the category change stay valid. */
-export const LEGACY_EXPENSE_CATEGORIES = ["labor", "equipment"] as const;
+export type { ExpenseCategorySlug, UnmappedCategoryReason };
 
 export const VENDOR_KEYS = ["home_depot", "lowes", "rockler", "amazon", "other"] as const;
 
@@ -30,7 +19,8 @@ export type VendorKey = (typeof VENDOR_KEYS)[number];
 export interface ExpenseDraft {
   date: string;
   amountCents: number;
-  category: ExpenseCategory | (typeof LEGACY_EXPENSE_CATEGORIES)[number];
+  category: ExpenseCategorySlug;
+  categoryLabel: string;
   vendorKey: VendorKey;
   vendor: string | null;
   notes: string | null;
@@ -64,56 +54,27 @@ export interface ImportError {
   message: string;
 }
 
+/** A row we will keep, with no category assigned, until Colin picks one. */
+export interface ImportUnmapped extends Omit<ExpenseDraft, "category" | "categoryLabel"> {
+  row: number;
+  projectId: string | null;
+  rawCategory: string;
+  reason: UnmappedCategoryReason;
+  message: string;
+}
+
 export interface ImportPreview {
   cutoffDate: string;
   ready: ImportReady[];
+  unmapped: ImportUnmapped[];
   skipped: ImportSkip[];
   errors: ImportError[];
 }
 
-const CATEGORY_ALIASES: Record<string, ExpenseDraft["category"]> = {
-  tool: "tools",
-  tools: "tools",
-  material: "materials",
-  materials: "materials",
-  hardware: "hardware",
-  finish: "finishes",
-  finishes: "finishes",
-  paint: "finishes",
-  stain: "finishes",
-  consumable: "consumables",
-  consumables: "consumables",
-  supply: "consumables",
-  supplies: "consumables",
-  fuel: "fuel_mileage",
-  mileage: "fuel_mileage",
-  fuel_mileage: "fuel_mileage",
-  gas: "fuel_mileage",
-  sub: "subcontractor",
-  subcontractor: "subcontractor",
-  software: "software",
-  subscription: "software",
-  insurance: "insurance",
-  labor: "labor",
-  equipment: "equipment",
-  other: "other",
-};
-
-export function isExpenseCategory(value: string): value is ExpenseDraft["category"] {
-  return (
-    (EXPENSE_CATEGORIES as readonly string[]).includes(value) ||
-    (LEGACY_EXPENSE_CATEGORIES as readonly string[]).includes(value)
-  );
-}
+export { isExpenseCategory, matchNotionCategory } from "./expense-categories.ts";
 
 export function isVendorKey(value: string): value is VendorKey {
   return (VENDOR_KEYS as readonly string[]).includes(value);
-}
-
-export function normalizeCategory(raw: string | null | undefined): ExpenseDraft["category"] {
-  if (!raw) return "other";
-  const key = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-  return CATEGORY_ALIASES[key] ?? "other";
 }
 
 export function normalizeVendor(raw: string | null | undefined): {
@@ -197,8 +158,16 @@ export function previewExpenseImport(input: {
   const header = table[0] ?? [];
   const index = new Map(header.map((name, i) => [name, i]));
   const ready: ImportReady[] = [];
+  const unmapped: ImportUnmapped[] = [];
   const skipped: ImportSkip[] = [];
   const errors: ImportError[] = [];
+  const empty = (): ImportPreview => ({
+    cutoffDate: input.cutoffDate,
+    ready,
+    unmapped,
+    skipped,
+    errors,
+  });
   const seen = new Set(input.existingExternalKeys);
   const projects = new Map(
     input.projects.map((project) => [project.title.trim().toLowerCase(), project.id]),
@@ -213,18 +182,18 @@ export function previewExpenseImport(input: {
 
   if (!input.mapping.date || !input.mapping.amount) {
     errors.push({ row: 1, message: "Mapping needs date and amount columns." });
-    return { cutoffDate: input.cutoffDate, ready, skipped, errors };
+    return empty();
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.cutoffDate)) {
     errors.push({ row: 0, message: "Cutoff date must be YYYY-MM-DD." });
-    return { cutoffDate: input.cutoffDate, ready, skipped, errors };
+    return empty();
   }
   if (!header.includes(input.mapping.date) || !header.includes(input.mapping.amount)) {
     errors.push({
       row: 1,
       message: "The CSV header is missing the mapped date or amount column.",
     });
-    return { cutoffDate: input.cutoffDate, ready, skipped, errors };
+    return empty();
   }
 
   for (let i = 1; i < table.length; i++) {
@@ -273,21 +242,35 @@ export function previewExpenseImport(input: {
     }
     const vendor = normalizeVendor(col(source, input.mapping.vendor) || null);
     if (externalKey) seen.add(externalKey);
-    ready.push({
+    const matched = matchNotionCategory(col(source, input.mapping.category));
+    const shared = {
       row: rowNumber,
       date,
       amountCents,
-      category: normalizeCategory(col(source, input.mapping.category)),
       vendorKey: vendor.vendorKey,
       vendor: vendor.vendor,
       notes: col(source, input.mapping.notes) || null,
       projectName,
       projectId,
       externalKey,
+    };
+    if (matched.status === "unmapped") {
+      unmapped.push({
+        ...shared,
+        rawCategory: matched.raw,
+        reason: matched.reason,
+        message: matched.message,
+      });
+      continue;
+    }
+    ready.push({
+      ...shared,
+      category: matched.category,
+      categoryLabel: matched.label,
     });
   }
 
-  return { cutoffDate: input.cutoffDate, ready, skipped, errors };
+  return empty();
 }
 
 export interface SummaryRow {

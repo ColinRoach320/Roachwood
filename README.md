@@ -192,6 +192,29 @@ Expense API (owners and admins, integer cents):
 
 Money-creating POSTs require an `Idempotency-Key` header. The workshop form at `/admin/expenses` writes the same table. Import UI: `/admin/expenses/import`.
 
+### Notion expense categories
+
+The Notion Expenses database is the source of truth. New expenses and the category buttons use these labels. The slug is what is stored. Import matches the Notion label, ignoring case.
+
+| Stored slug | Notion label |
+| --- | --- |
+| `materials` | Materials |
+| `tools` | Tools |
+| `fuel` | Fuel |
+| `subcontractor` | Subcontractor |
+| `uniform_apparel` | Uniform/Apparel |
+| `ppe` | PPE |
+| `office_overhead` | Office Expense/Overhead |
+
+Import rules:
+
+- **Equipment** was retired in Notion and split into Uniform/Apparel and PPE. Older CSV rows may still say Equipment. The import does not guess which one. The dry-run lists them under needs review, and a real import saves the row with `needs_review` and no category.
+- **Insurance License** was removed. Those rows are kept the same way: flagged for review, not dropped.
+- Any other category that is not one of the seven labels — including a blank category — is listed in the dry-run as unmapped. Nothing is silently renamed or discarded.
+- Rows after the cutoff date are skipped so expenses entered in the app are not imported twice. Suggested cutoff: 2026-12-31.
+
+Categories from an earlier website draft are **not** live options: hardware, finishes, consumables, software, insurance, other, and fuel_mileage (Fuel replaces fuel_mileage). Rows already in the database as `labor`, `equipment`, or `other` still satisfy the check constraint so the migration does not fail. They are not on the form. Colin still needs to decide whether software subscriptions belong under Office Expense/Overhead and whether a catch-all is required.
+
 ## TODO (not yet implemented)
 
 - Generated DB types (`supabase gen types typescript`)

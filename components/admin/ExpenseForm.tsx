@@ -64,6 +64,7 @@ export function ExpenseForm({
           <div className="md:col-span-2">
             <Label>Category</Label>
             <CategoryPicker defaultValue={expense?.category ?? "materials"} />
+            <FieldError name="category" />
           </div>
 
           <div>

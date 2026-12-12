@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import { apiError, apiJson, readIdempotencyKey, readJson } from "./http";
 import { centsToDollarString } from "./money";
 import {
-  EXPENSE_CATEGORIES,
-  VENDOR_KEYS,
+  NOTION_CATEGORIES,
+  categoryLabel,
   isExpenseCategory,
+} from "./expense-categories";
+import {
+  VENDOR_KEYS,
   isVendorKey,
   previewExpenseImport,
   summarizeExpenseRows,
@@ -35,6 +38,7 @@ export function toExpenseJson(row: Record<string, unknown>) {
     id: row.id,
     projectId: row.job_id ?? null,
     category: row.category ?? null,
+    categoryLabel: categoryLabel(row.category as string | null),
     vendorKey: row.vendor_key ?? null,
     vendor: row.vendor ?? null,
     amountCents: amountToCents(row.amount),
@@ -43,6 +47,8 @@ export function toExpenseJson(row: Record<string, unknown>) {
     receiptPath: row.receipt_path ?? null,
     version: row.version ?? 1,
     externalKey: row.external_key ?? null,
+    needsReview: Boolean(row.needs_review),
+    sourceCategory: row.source_category ?? null,
     deletedAt: row.deleted_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? null,
@@ -304,9 +310,11 @@ export async function deleteExpense(req: Request, id: string) {
 
 export function listCategories() {
   return apiJson({
-    categories: EXPENSE_CATEGORIES,
+    categories: NOTION_CATEGORIES.map((category) => ({
+      slug: category.slug,
+      label: category.label,
+    })),
     vendors: VENDOR_KEYS,
-    legacyCategories: ["labor", "equipment"],
   });
 }
 
@@ -347,7 +355,7 @@ export async function importExpenses(req: Request) {
         (row) => row.external_key,
       ),
     });
-    if (dryRun || preview.errors.length > 0 || preview.ready.length === 0) {
+    if (dryRun || preview.errors.length > 0 || preview.ready.length + preview.unmapped.length === 0) {
       return { status: preview.errors.length > 0 ? 400 : 200, body: { dryRun: true, ...preview } };
     }
     const { data: batch, error: batchError } = await auth.admin
@@ -357,7 +365,7 @@ export async function importExpenses(req: Request) {
         filename: typeof body.filename === "string" ? body.filename : null,
         cutoff_date: body.cutoffDate,
         dry_run: false,
-        imported_count: preview.ready.length,
+        imported_count: preview.ready.length + preview.unmapped.length,
         skipped_count: preview.skipped.length,
         created_by: auth.userId,
       })
@@ -369,17 +377,34 @@ export async function importExpenses(req: Request) {
         body: { error: { code: "database_error", message: batchError?.message ?? "Could not record the import." } },
       };
     }
-    const rows = preview.ready.map((row) => ({
-      job_id: row.projectId,
-      category: row.category,
-      vendor_key: row.vendorKey,
-      vendor: row.vendor,
-      amount: centsToDollarString(row.amountCents),
-      date: row.date,
-      notes: row.notes,
-      external_key: row.externalKey,
-      import_batch_id: batch.id,
-    }));
+    const rows = [
+      ...preview.ready.map((row) => ({
+        job_id: row.projectId,
+        category: row.category,
+        needs_review: false,
+        source_category: row.categoryLabel,
+        vendor_key: row.vendorKey,
+        vendor: row.vendor,
+        amount: centsToDollarString(row.amountCents),
+        date: row.date,
+        notes: row.notes,
+        external_key: row.externalKey,
+        import_batch_id: batch.id,
+      })),
+      ...preview.unmapped.map((row) => ({
+        job_id: row.projectId,
+        category: null,
+        needs_review: true,
+        source_category: row.rawCategory || null,
+        vendor_key: row.vendorKey,
+        vendor: row.vendor,
+        amount: centsToDollarString(row.amountCents),
+        date: row.date,
+        notes: row.notes,
+        external_key: row.externalKey,
+        import_batch_id: batch.id,
+      })),
+    ];
     const { error: insertError } = await auth.admin.from("expenses").insert(rows);
     if (insertError) {
       return { status: 500, body: { error: { code: "database_error", message: insertError.message } } };
@@ -389,7 +414,9 @@ export async function importExpenses(req: Request) {
       body: {
         dryRun: false,
         importId: batch.id,
-        imported: preview.ready.length,
+        imported: preview.ready.length + preview.unmapped.length,
+        needsReview: preview.unmapped.length,
+        unmapped: preview.unmapped,
         skipped: preview.skipped,
         cutoffDate: preview.cutoffDate,
       },

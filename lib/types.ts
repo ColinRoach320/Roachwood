@@ -4,6 +4,8 @@
  * stabilizes.
  */
 
+import type { ExpenseCategorySlug } from "./ops/expense-categories";
+
 export type Role = "owner" | "admin" | "super_admin" | "staff" | "client";
 
 export type JobStatus =
@@ -95,19 +97,7 @@ export type EstimateStatus =
   | "lost"
   | "no_response";
 export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue";
-export type ExpenseCategory =
-  | "tools"
-  | "materials"
-  | "hardware"
-  | "finishes"
-  | "consumables"
-  | "fuel_mileage"
-  | "subcontractor"
-  | "software"
-  | "insurance"
-  | "other"
-  | "labor"
-  | "equipment";
+export type ExpenseCategory = ExpenseCategorySlug;
 
 export type VendorKey = "home_depot" | "lowes" | "rockler" | "amazon" | "other";
 
@@ -161,6 +151,9 @@ export interface Expense {
   id: string;
   job_id: string | null;
   category: ExpenseCategory | null;
+  /** Original Notion label when the row needs a category picked. */
+  source_category?: string | null;
+  needs_review?: boolean;
   vendor: string | null;
   vendor_key?: VendorKey | null;
   amount: number;

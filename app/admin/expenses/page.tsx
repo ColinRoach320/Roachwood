@@ -11,21 +11,14 @@ import { ExpenseCategoryBadge } from "@/components/ui/Badge";
 import { SearchInput } from "@/components/admin/SearchInput";
 import { StatusFilter } from "@/components/admin/StatusFilter";
 import { createClient } from "@/lib/supabase/server";
+import { NOTION_CATEGORIES } from "@/lib/ops/expense-categories";
 import { formatDate, formatMoney } from "@/lib/utils";
-import type { Expense, ExpenseCategory, Job } from "@/lib/types";
+import type { Expense, Job } from "@/lib/types";
 
-const CATEGORY_OPTIONS: { value: ExpenseCategory; label: string }[] = [
-  { value: "tools", label: "Tools" },
-  { value: "materials", label: "Materials" },
-  { value: "hardware", label: "Hardware" },
-  { value: "finishes", label: "Finishes" },
-  { value: "consumables", label: "Supplies" },
-  { value: "fuel_mileage", label: "Fuel" },
-  { value: "subcontractor", label: "Subs" },
-  { value: "software", label: "Software" },
-  { value: "insurance", label: "Insurance" },
-  { value: "other", label: "Other" },
-];
+const CATEGORY_OPTIONS = NOTION_CATEGORIES.map((category) => ({
+  value: category.slug,
+  label: category.label,
+}));
 
 interface PageProps {
   searchParams: Promise<{ q?: string; status?: string }>;

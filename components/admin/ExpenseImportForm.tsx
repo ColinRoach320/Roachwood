@@ -11,6 +11,14 @@ interface Preview {
   importId?: string;
   ready?: { row: number; date: string; amountCents: number; category: string; vendorKey: string; projectId: string | null }[];
   skipped?: { row: number; reason: string; detail?: string }[];
+  unmapped?: {
+    row: number;
+    rawCategory: string;
+    reason: string;
+    message: string;
+    amountCents: number;
+    date: string;
+  }[];
   errors?: { row: number; message: string }[];
   error?: { message: string };
 }
@@ -85,7 +93,9 @@ export function ExpenseImportForm() {
           />
           <p className="mt-1 text-xs text-charcoal-500">
             Expected columns: Date, Amount, Category, Vendor, Notes, Project, ID.
-            Project must match a job title. Rows after the cutoff are skipped.
+            Category must be a Notion label: Materials, Tools, Fuel, Subcontractor,
+            Uniform/Apparel, PPE, or Office Expense/Overhead. Equipment and
+            Insurance License are kept for review and not reassigned.
           </p>
         </div>
         <div>
@@ -122,13 +132,18 @@ export function ExpenseImportForm() {
       {preview?.ready ? (
         <div className="space-y-3 text-sm">
           <p className="text-charcoal-200">
-            {preview.ready.length} ready, {preview.skipped?.length ?? 0} skipped,{" "}
-            {preview.errors?.length ?? 0} errors.
+            {preview.ready.length} ready, {preview.unmapped?.length ?? 0} need review,{" "}
+            {preview.skipped?.length ?? 0} skipped, {preview.errors?.length ?? 0} errors.
           </p>
           <ul className="space-y-1 text-charcoal-400">
             {preview.ready.slice(0, 12).map((row) => (
               <li key={row.row}>
                 Row {row.row}: {(row.amountCents / 100).toFixed(2)} {row.category} on {row.date}
+              </li>
+            ))}
+            {(preview.unmapped ?? []).map((row) => (
+              <li key={`u-${row.row}`} className="text-amber-200">
+                Row {row.row} needs review ({row.rawCategory || "blank"}): {row.message}
               </li>
             ))}
             {(preview.skipped ?? []).slice(0, 12).map((row) => (

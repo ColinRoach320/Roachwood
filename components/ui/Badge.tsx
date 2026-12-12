@@ -1,11 +1,11 @@
 import * as React from "react";
+import { categoryLabel, type ExpenseCategorySlug } from "@/lib/ops/expense-categories";
 import { cn } from "@/lib/utils";
 import type {
   JobStatus,
   ApprovalStatus,
   EstimateStatus,
   InvoiceStatus,
-  ExpenseCategory,
   ChangeOrderStatus,
 } from "@/lib/types";
 
@@ -92,26 +92,21 @@ export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
   return <Badge tone={invoiceStatusTone[status]}>{status}</Badge>;
 }
 
-const expenseCategoryTone: Record<ExpenseCategory, Tone> = {
-  tools: "neutral",
+const expenseCategoryTone: Record<ExpenseCategorySlug, Tone> = {
   materials: "blue",
-  hardware: "neutral",
-  finishes: "gold",
-  consumables: "neutral",
-  fuel_mileage: "amber",
+  tools: "neutral",
+  fuel: "amber",
   subcontractor: "amber",
-  software: "blue",
-  insurance: "neutral",
-  other: "neutral",
-  labor: "gold",
-  equipment: "neutral",
+  uniform_apparel: "gold",
+  ppe: "gold",
+  office_overhead: "neutral",
 };
 
-export function ExpenseCategoryBadge({ category }: { category: ExpenseCategory | null }) {
-  if (!category) return <Badge tone="neutral">other</Badge>;
+export function ExpenseCategoryBadge({ category }: { category: string | null }) {
+  if (!category) return <Badge tone="amber">Needs review</Badge>;
   return (
-    <Badge tone={expenseCategoryTone[category] ?? "neutral"}>
-      {category.replaceAll("_", " ")}
+    <Badge tone={expenseCategoryTone[category as ExpenseCategorySlug] ?? "neutral"}>
+      {categoryLabel(category) ?? category}
     </Badge>
   );
 }

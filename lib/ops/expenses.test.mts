@@ -1,41 +1,84 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { matchNotionCategory } from "./expense-categories.ts";
 import { previewExpenseImport, summarizeExpenseRows } from "./expenses.ts";
 
 const csv = [
   "Name,Date,Amount,Category,Vendor,Project,ID",
   "Saw,2026-11-02,\"$1,200.00\",Tools,Home Depot — Scottsdale,Kitchen remodel,notion-1",
-  "Stain,12/15/2026,48.50,Finish,Rockler,Kitchen remodel,notion-2",
-  "Lunch,2027-01-03,22.00,Other,Amazon,Kitchen remodel,notion-3",
-  "Bits,2026-10-01,15.00,Hardware,,Unknown job,notion-4",
-  "Duplicate,2026-10-02,9.00,Tools,Lowe's,,notion-1",
+  "Shirt,2026-11-03,40.00,Uniform/Apparel,Amazon,Kitchen remodel,notion-2",
+  "Gas,2026-11-04,55.00,Fuel,,Kitchen remodel,notion-3",
+  "Rent,2026-11-05,80.00,Office Expense/Overhead,,Kitchen remodel,notion-4",
+  "Saw blades,2026-10-01,15.00,Equipment,Home Depot,Kitchen remodel,notion-5",
+  "License,2026-10-02,120.00,Insurance License,,Kitchen remodel,notion-6",
+  "Bits,2026-10-03,18.00,Hardware,,Kitchen remodel,notion-7",
+  "Mystery,2026-10-04,9.00,,,Kitchen remodel,notion-8",
+  "Lunch,2027-01-03,22.00,Other,Amazon,Kitchen remodel,notion-9",
+  "Gloves,2026-10-05,12.00,PPE,,Unknown job,notion-10",
+  "Duplicate,2026-10-06,9.00,Tools,Lowe's,Kitchen remodel,notion-1",
 ].join("\n");
 
-test("Notion import maps columns, vendors, and the cutoff", () => {
+const mapping = {
+  date: "Date",
+  amount: "Amount",
+  category: "Category",
+  vendor: "Vendor",
+  project: "Project",
+  externalId: "ID",
+};
+
+test("Notion labels map to slugs and retired categories stay unmapped", () => {
+  assert.equal(matchNotionCategory("Tools").status, "mapped");
+  assert.equal((matchNotionCategory("Uniform/Apparel") as { category: string }).category, "uniform_apparel");
+  assert.equal((matchNotionCategory("uniform/apparel") as { category: string }).category, "uniform_apparel");
+  assert.equal(
+    (matchNotionCategory("Office Expense/Overhead") as { category: string }).category,
+    "office_overhead",
+  );
+  assert.equal((matchNotionCategory("fuel") as { category: string }).category, "fuel");
+
+  const equipment = matchNotionCategory("Equipment");
+  assert.equal(equipment.status, "unmapped");
+  if (equipment.status === "unmapped") assert.equal(equipment.reason, "retired_equipment");
+
+  const license = matchNotionCategory("Insurance License");
+  assert.equal(license.status, "unmapped");
+  if (license.status === "unmapped") assert.equal(license.reason, "retired_insurance_license");
+
+  for (const raw of ["Hardware", "Finishes", "consumables", "software", "insurance", "other", "fuel_mileage", "Labor"]) {
+    const match = matchNotionCategory(raw);
+    assert.equal(match.status, "unmapped", raw);
+    if (match.status === "unmapped") assert.equal(match.reason, "unknown", raw);
+  }
+});
+
+test("import preview lists unmapped rows and does not coerce them", () => {
   const preview = previewExpenseImport({
     csv,
-    mapping: {
-      date: "Date",
-      amount: "Amount",
-      category: "Category",
-      vendor: "Vendor",
-      project: "Project",
-      externalId: "ID",
-    },
+    mapping,
     cutoffDate: "2026-12-31",
     projects: [{ id: "job-1", title: "Kitchen remodel" }],
     existingExternalKeys: [],
   });
 
   assert.equal(preview.errors.length, 0);
-  assert.equal(preview.ready.length, 2);
+  assert.deepEqual(
+    preview.ready.map((row) => row.category),
+    ["tools", "uniform_apparel", "fuel", "office_overhead"],
+  );
   assert.equal(preview.ready[0].amountCents, 120000);
-  assert.equal(preview.ready[0].category, "tools");
+  assert.equal(preview.ready[0].categoryLabel, "Tools");
   assert.equal(preview.ready[0].vendorKey, "home_depot");
   assert.equal(preview.ready[0].projectId, "job-1");
-  assert.equal(preview.ready[1].date, "2026-12-15");
-  assert.equal(preview.ready[1].category, "finishes");
-  assert.equal(preview.ready[1].vendorKey, "rockler");
+
+  assert.deepEqual(
+    preview.unmapped.map((row) => row.reason),
+    ["retired_equipment", "retired_insurance_license", "unknown", "blank"],
+  );
+  assert.equal(preview.unmapped[0].rawCategory, "Equipment");
+  assert.equal(preview.unmapped[2].rawCategory, "Hardware");
+  assert.ok(preview.ready.every((row) => row.category !== "other"));
+  assert.ok(!preview.unmapped.some((row) => row.reason === "retired_equipment" && "category" in row && (row as { category?: string }).category));
 
   const reasons = preview.skipped.map((row) => row.reason);
   assert.deepEqual(reasons, ["after_cutoff", "unknown_project", "duplicate"]);
@@ -44,14 +87,14 @@ test("Notion import maps columns, vendors, and the cutoff", () => {
 test("a second import of the same external id is a duplicate", () => {
   const preview = previewExpenseImport({
     csv,
-    mapping: { date: "Date", amount: "Amount", project: "Project", externalId: "ID" },
+    mapping,
     cutoffDate: "2026-12-31",
-    projects: [],
-    existingExternalKeys: ["notion-1", "notion-2"],
+    projects: [{ id: "job-1", title: "Kitchen remodel" }],
+    existingExternalKeys: ["notion-1", "notion-5"],
   });
-  assert.equal(preview.ready.length, 0);
-  assert.ok(preview.skipped.every((row) => row.reason !== "empty"));
   assert.ok(preview.skipped.some((row) => row.reason === "duplicate"));
+  assert.ok(!preview.ready.some((row) => row.externalKey === "notion-1"));
+  assert.ok(!preview.unmapped.some((row) => row.externalKey === "notion-5"));
 });
 
 test("summary groups category, vendor, month, and project", () => {
@@ -71,7 +114,7 @@ test("summary groups category, vendor, month, and project", () => {
       amountCents: 500,
     },
     {
-      category: "fuel_mileage",
+      category: "fuel",
       vendorKey: "other",
       month: "2026-12",
       projectId: "job-1",

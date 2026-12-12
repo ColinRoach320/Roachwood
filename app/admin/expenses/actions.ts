@@ -4,22 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionState, fail, ok } from "@/lib/actions";
 import { parseNumber } from "@/lib/utils";
-import type { ExpenseCategory, VendorKey } from "@/lib/types";
-
-const VALID_CATEGORIES: ExpenseCategory[] = [
-  "tools",
-  "materials",
-  "hardware",
-  "finishes",
-  "consumables",
-  "fuel_mileage",
-  "subcontractor",
-  "software",
-  "insurance",
-  "other",
-  "labor",
-  "equipment",
-];
+import { isExpenseCategory } from "@/lib/ops/expense-categories";
+import type { VendorKey } from "@/lib/types";
 
 const VALID_VENDORS: VendorKey[] = ["home_depot", "lowes", "rockler", "amazon", "other"];
 
@@ -28,13 +14,13 @@ function readExpenseForm(formData: FormData) {
     const v = formData.get(k);
     return typeof v === "string" ? v.trim() : "";
   };
-  const cat = get("category") as ExpenseCategory;
+  const cat = get("category");
   const vendorKey = get("vendor_key") as VendorKey;
   return {
     job_id: get("job_id") || null,
     vendor: get("vendor") || null,
     vendor_key: VALID_VENDORS.includes(vendorKey) ? vendorKey : "other",
-    category: VALID_CATEGORIES.includes(cat) ? cat : "other",
+    category: isExpenseCategory(cat) ? cat : null,
     amount: parseNumber(formData.get("amount")),
     date: get("date") || new Date().toISOString().slice(0, 10),
     notes: get("notes") || null,
@@ -43,6 +29,7 @@ function readExpenseForm(formData: FormData) {
 
 function validateExpense(input: ReturnType<typeof readExpenseForm>) {
   const errors: Record<string, string> = {};
+  if (!input.category) errors.category = "Choose a Notion category.";
   if (!(input.amount > 0)) errors.amount = "Amount must be positive.";
   return errors;
 }

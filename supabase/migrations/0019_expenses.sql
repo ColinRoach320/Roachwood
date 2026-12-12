@@ -1,9 +1,12 @@
 -- Roachwood — expense tracking for the operations API.
 --
 -- Overhead expenses no longer require a job. Categories match the shop
--- list and the old materials/labor/subcontractor/equipment values stay
--- valid. Receipts live in the private `receipts` bucket. Deletes are
--- soft. Notion imports are deduped by external_key and bounded by a
+-- list and the old materials/labor/subcontractor/equipment/other values
+-- stay valid so existing rows do not fail this migration. The form only
+-- offers the Notion labels. needs_review marks a Notion row whose
+-- category was retired or unknown; category is left null.
+-- Receipts live in the private receipts bucket. Deletes are soft.
+-- Notion imports are deduped by external_key and bounded by a
 -- cutoff date so rows entered in the app after the cutoff are not
 -- imported again.
 
@@ -14,9 +17,9 @@ alter table public.expenses
   add constraint expenses_category_check
   check (
     category is null or category in (
-      'tools', 'materials', 'hardware', 'finishes', 'consumables',
-      'fuel_mileage', 'subcontractor', 'software', 'insurance', 'other',
-      'labor', 'equipment'
+      'materials', 'tools', 'fuel', 'subcontractor',
+      'uniform_apparel', 'ppe', 'office_overhead',
+      'labor', 'equipment', 'other'
     )
   );
 
@@ -34,6 +37,8 @@ alter table public.expenses add column if not exists receipt_path text;
 alter table public.expenses add column if not exists deleted_at timestamptz;
 alter table public.expenses add column if not exists updated_at timestamptz not null default now();
 alter table public.expenses add column if not exists external_key text;
+alter table public.expenses add column if not exists needs_review boolean not null default false;
+alter table public.expenses add column if not exists source_category text;
 
 create unique index if not exists expenses_external_key_uidx
   on public.expenses (external_key)
