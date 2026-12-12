@@ -307,6 +307,10 @@ async function projectDetail(admin: Admin, job: Record<string, unknown>) {
     .eq("job_id", job.id)
     .is("deleted_at", null);
   const { data: invoices } = await admin.from("invoices").select("id, title, status, total, amount_paid, due_date").eq("job_id", job.id);
+  const invoiceIds = (invoices ?? []).map((invoice) => invoice.id);
+  const { data: payments } = invoiceIds.length
+    ? await admin.from("payments").select("id, invoice_id, amount_cents, refunded_cents, method, received_on").in("invoice_id", invoiceIds)
+    : { data: [] };
   return {
     id: job.id,
     clientId: job.client_id,
@@ -325,7 +329,7 @@ async function projectDetail(admin: Admin, job: Record<string, unknown>) {
     lineItems: lines.rows.map(lineJson),
     expenses: (expenses ?? []).map((row) => toExpenseJson(row as Record<string, unknown>)),
     invoices: invoices ?? [],
-    payments: [],
+    payments: payments ?? [],
   };
 }
 
