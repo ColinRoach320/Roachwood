@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Boxes, HardHat, Users, Wrench, Package } from "lucide-react";
+import { Boxes, Users, Wrench, Package } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ExpenseCategory } from "@/lib/types";
 
@@ -11,10 +11,15 @@ interface Props {
 }
 
 const OPTIONS: { value: ExpenseCategory; label: string; icon: React.ElementType }[] = [
+  { value: "tools", label: "Tools", icon: Wrench },
   { value: "materials", label: "Materials", icon: Boxes },
-  { value: "labor", label: "Labor", icon: HardHat },
-  { value: "subcontractor", label: "Subcontractor", icon: Users },
-  { value: "equipment", label: "Equipment", icon: Wrench },
+  { value: "hardware", label: "Hardware", icon: Wrench },
+  { value: "finishes", label: "Finishes", icon: Package },
+  { value: "consumables", label: "Supplies", icon: Package },
+  { value: "fuel_mileage", label: "Fuel", icon: Package },
+  { value: "subcontractor", label: "Subs", icon: Users },
+  { value: "software", label: "Software", icon: Package },
+  { value: "insurance", label: "Insurance", icon: Package },
   { value: "other", label: "Other", icon: Package },
 ];
 

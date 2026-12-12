@@ -178,7 +178,19 @@ Invite the partner from `/admin/team` as **Owner**. Password reset is `/login/fo
 
 Money in the operations API is integer cents. Existing invoice, estimate, and expense columns stay numeric dollars so the current workshop screens keep working; conversion happens at the API boundary.
 
-Apply `supabase/migrations/0018_ops_foundation.sql` before using inquiries, the owner role, or the tax setting.
+Apply `supabase/migrations/0018_ops_foundation.sql` before using inquiries, the owner role, or the tax setting. Apply `0019_expenses.sql` before the expense API, receipt uploads, or the Notion import.
+
+Expense API (owners and admins, integer cents):
+
+- `GET/POST /api/v1/expenses` with filters `from`, `to`, `category`, `vendor`, `projectId`
+- `GET/PATCH/DELETE /api/v1/expenses/{id}` — delete is soft and needs `?version=`
+- `POST /api/v1/expenses/{id}/receipt?version=`
+- `GET /api/v1/expenses/summary`
+- `GET /api/v1/expense-categories`
+- `POST /api/v1/expenses/import` — JSON `{ csv, mapping, cutoffDate, dryRun }`
+- `GET /api/v1/exports/expenses.csv`
+
+Money-creating POSTs require an `Idempotency-Key` header. The workshop form at `/admin/expenses` writes the same table. Import UI: `/admin/expenses/import`.
 
 ## TODO (not yet implemented)
 

@@ -93,15 +93,27 @@ export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
 }
 
 const expenseCategoryTone: Record<ExpenseCategory, Tone> = {
+  tools: "neutral",
   materials: "blue",
-  labor: "gold",
+  hardware: "neutral",
+  finishes: "gold",
+  consumables: "neutral",
+  fuel_mileage: "amber",
   subcontractor: "amber",
-  equipment: "neutral",
+  software: "blue",
+  insurance: "neutral",
   other: "neutral",
+  labor: "gold",
+  equipment: "neutral",
 };
 
-export function ExpenseCategoryBadge({ category }: { category: ExpenseCategory }) {
-  return <Badge tone={expenseCategoryTone[category]}>{category}</Badge>;
+export function ExpenseCategoryBadge({ category }: { category: ExpenseCategory | null }) {
+  if (!category) return <Badge tone="neutral">other</Badge>;
+  return (
+    <Badge tone={expenseCategoryTone[category] ?? "neutral"}>
+      {category.replaceAll("_", " ")}
+    </Badge>
+  );
 }
 
 const changeOrderStatusTone: Record<ChangeOrderStatus, Tone> = {

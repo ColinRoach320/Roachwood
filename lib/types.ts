@@ -96,11 +96,20 @@ export type EstimateStatus =
   | "no_response";
 export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue";
 export type ExpenseCategory =
+  | "tools"
   | "materials"
-  | "labor"
+  | "hardware"
+  | "finishes"
+  | "consumables"
+  | "fuel_mileage"
   | "subcontractor"
-  | "equipment"
-  | "other";
+  | "software"
+  | "insurance"
+  | "other"
+  | "labor"
+  | "equipment";
+
+export type VendorKey = "home_depot" | "lowes" | "rockler" | "amazon" | "other";
 
 /**
  * A single billable line on an estimate or invoice. Stored as a row inside
@@ -150,12 +159,17 @@ export interface Invoice {
 
 export interface Expense {
   id: string;
-  job_id: string;
+  job_id: string | null;
   category: ExpenseCategory | null;
   vendor: string | null;
+  vendor_key?: VendorKey | null;
   amount: number;
   date: string;
   notes: string | null;
+  receipt_path?: string | null;
+  deleted_at?: string | null;
+  version?: number;
+  external_key?: string | null;
   created_at: string;
 }
 
@@ -332,7 +346,7 @@ export type Database = {
       estimates:     { Row: Estimate;    Insert: Partial<Estimate>  & { job_id: string; title: string }; Update: Partial<Estimate> };
       invoices:      { Row: Invoice;     Insert: Partial<Invoice>   & { job_id: string; title: string }; Update: Partial<Invoice> };
       invoice_draws: { Row: InvoiceDraw; Insert: Partial<InvoiceDraw> & { invoice_id: string; position: number; label: string; amount: number }; Update: Partial<InvoiceDraw> };
-      expenses:      { Row: Expense;     Insert: Partial<Expense>   & { job_id: string; amount: number }; Update: Partial<Expense> };
+      expenses:      { Row: Expense;     Insert: Partial<Expense>   & { amount: number }; Update: Partial<Expense> };
       testimonials:  { Row: Testimonial; Insert: Partial<Testimonial> & { client_name: string; quote: string }; Update: Partial<Testimonial> };
       gallery_photos: { Row: GalleryItem; Insert: Partial<GalleryItem> & { title: string; storage_path: string }; Update: Partial<GalleryItem> };
       design_ideas:   { Row: DesignIdea; Insert: Partial<DesignIdea> & { job_id: string }; Update: Partial<DesignIdea> };
