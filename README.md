@@ -199,7 +199,7 @@ Invoices are created from project lines and frozen at creation. Deposit and prog
 - `GET /api/v1/invoices/{id}/pdf`
 - `GET /api/v1/public/invoices/{token}`
 
-Apply `0021_invoices.sql` after the project line migration. Apply `0022_payments.sql` before recording check, cash, Zelle, or Venmo payments. Card and ACH stay on the Stripe webhook. Invoices that use draws still record those payments on the draw.
+Apply `0021_invoices.sql` after the project line migration. Apply `0022_payments.sql` before recording check, cash, Zelle, or Venmo payments. Card and ACH stay on the Stripe webhook, which accepts test-mode events only (`sk_test_` plus `STRIPE_WEBHOOK_SECRET` from `stripe listen`). Live events and `sk_live` keys are ignored. A repeated payment intent is recorded once. Invoices without draws recompute status from the ledger, including a partial payment. Invoices with draws still settle on the draw.
 
 Expense API (owners and admins, integer cents):
 
